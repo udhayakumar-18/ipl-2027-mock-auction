@@ -202,6 +202,11 @@
       </div>
     </nav>
 
+    <div id="sales-ticker" class="sales-ticker hidden">
+      <span class="ticker-label">RECENT BUYS</span>
+      <div id="sales-ticker-track" class="ticker-track"></div>
+    </div>
+
     <div class="arena-grid">
       <!-- LEFT: UPCOMING + BID LOG -->
       <aside class="arena-col arena-left">
@@ -226,6 +231,7 @@
               <span id="p-set-badge" class="pill pill-gold">MQ1</span>
               <span id="p-status-badge" class="pill">Capped</span>
               <span id="p-marquee-badge" class="pill pill-marquee hidden">★ MARQUEE</span>
+              <span id="going-badge" class="pill pill-going hidden">GOING ONCE!</span>
             </div>
             <div class="timer-wrap">
               <svg class="timer-ring" viewBox="0 0 64 64">
@@ -237,7 +243,10 @@
           </div>
 
           <div class="player-hero">
-            <div id="p-avatar" class="player-avatar">🏏</div>
+            <div id="p-avatar" class="player-avatar">
+              <img id="p-photo" class="player-photo hidden" alt="Player Photo" />
+              <div id="p-avatar-fallback" class="avatar-fallback">🏏</div>
+            </div>
             <div class="player-identity">
               <div id="p-country" class="player-country">🇮🇳 India • State</div>
               <h1 id="p-name" class="player-name">Loading Player...</h1>

@@ -41,16 +41,22 @@ input, select {
 input:focus, select:focus { border-color: var(--gold); }
 
 .btn {
+  position: relative;
+  overflow: hidden;
   border: none;
   border-radius: 8px;
   padding: 10px 16px;
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: transform .12s ease, opacity .15s ease, background .15s ease;
+  transition: transform .1s ease, opacity .15s ease, box-shadow .15s ease, filter .15s ease;
   color: #fff;
 }
-.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.btn:active:not(:disabled), .btn-bid:active:not(:disabled) { transform: scale(0.95) !important; }
+.btn.btn-clicked, .btn-bid.btn-clicked {
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.75), 0 0 18px rgba(245, 158, 11, 0.5) !important;
+}
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-full { width: 100%; }
 .btn-sm { padding: 7px 12px; font-size: 0.82rem; }
@@ -230,11 +236,43 @@ input:focus, select:focus { border-color: var(--gold); }
 
 .player-hero { display: flex; align-items: center; gap: 18px; margin: 14px 0; }
 .player-avatar {
-  width: 82px; height: 82px; border-radius: 18px;
-  background: linear-gradient(135deg, rgba(59,130,246,0.25), rgba(245,158,11,0.2));
-  border: 1px solid var(--border);
+  width: 96px; height: 96px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(59,130,246,0.3), rgba(245,158,11,0.22));
+  border: 2px solid rgba(245, 158, 11, 0.45);
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.3rem; font-weight: 800; flex-shrink: 0;
+  overflow: hidden; flex-shrink: 0; position: relative;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+.player-photo { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.avatar-fallback {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: 'Rajdhani', sans-serif; font-weight: 800; font-size: 1.7rem; color: #f8fafc;
+}
+.avatar-fallback small { font-size: 0.75rem; opacity: 0.85; }
+
+.pill-going {
+  background: linear-gradient(135deg, #ef4444, #f97316);
+  color: #fff; animation: pulseUrgent 0.7s infinite alternate;
+}
+@keyframes pulseUrgent { from { transform: scale(1); } to { transform: scale(1.07); } }
+
+.sales-ticker {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(15, 23, 42, 0.9); border-bottom: 1px solid var(--border);
+  padding: 6px 18px; font-size: 0.78rem; overflow-x: auto; white-space: nowrap;
+}
+.ticker-label {
+  background: rgba(16, 185, 129, 0.2); color: #34d399;
+  padding: 2px 8px; border-radius: 4px; font-weight: 800; font-size: 0.7rem; flex-shrink: 0;
+}
+.ticker-track { display: flex; gap: 16px; align-items: center; }
+.ticker-item { color: #cbd5e1; }
+.role-balance-bar {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.role-chip {
+  background: var(--bg-card-2); border: 1px solid var(--border);
+  padding: 4px 10px; border-radius: 6px; font-size: 0.76rem;
 }
 .player-country { font-size: 0.86rem; color: var(--gold-light); font-weight: 600; }
 .player-name { font-family: 'Rajdhani', sans-serif; font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.08; margin: 4px 0; }

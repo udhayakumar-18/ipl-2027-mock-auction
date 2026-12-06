@@ -65,6 +65,83 @@ function playTone(freq, dur = 0.1, type = "sine", vol = 0.08) {
   } catch {}
 }
 
+// Global tactile click feedback on every button
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn || btn.disabled) return;
+  btn.classList.remove("btn-clicked");
+  void btn.offsetWidth;
+  btn.classList.add("btn-clicked");
+  setTimeout(() => btn.classList.remove("btn-clicked"), 240);
+  if (btn.id !== "btn-place-bid") {
+    playTone(460, 0.035, "sine", 0.025);
+  }
+});
+
+// Player photo cache + Wikipedia portrait lookup with clean fallback
+const photoCache = new Map();
+let activePhotoPlayerId = null;
+
+async function loadPlayerPhoto(player) {
+  const imgEl = document.getElementById("p-photo");
+  const fbEl = document.getElementById("p-avatar-fallback");
+  if (!imgEl || !fbEl) return;
+
+  activePhotoPlayerId = player.id;
+  const initials = player.name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  fbEl.innerHTML = `<span>${initials}</span><small>${ROLE_ICONS[player.specialism] || "🏏"}</small>`;
+  imgEl.classList.add("hidden");
+  fbEl.classList.remove("hidden");
+
+  if (photoCache.has(player.id)) {
+    const cached = photoCache.get(player.id);
+    if (cached) {
+      imgEl.src = cached;
+      imgEl.classList.remove("hidden");
+      fbEl.classList.add("hidden");
+    }
+    return;
+  }
+
+  const slug = encodeURIComponent(player.name.replace(/\s+/g, "_"));
+  const candidates = [
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`,
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${slug}_(cricketer)`,
+  ];
+
+  let foundUrl = null;
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.type !== "disambiguation" && data.thumbnail?.source) {
+        const desc = `${data.description || ""} ${data.extract || ""}`.toLowerCase();
+        if (desc.includes("cricket") || desc.includes("ipl") || desc.includes("bowler") || desc.includes("batsman") || desc.includes("batter")) {
+          foundUrl = data.thumbnail.source;
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  photoCache.set(player.id, foundUrl);
+  if (foundUrl && activePhotoPlayerId === player.id) {
+    imgEl.src = foundUrl;
+    imgEl.onload = () => {
+      if (activePhotoPlayerId === player.id) {
+        imgEl.classList.remove("hidden");
+        fbEl.classList.add("hidden");
+      }
+    };
+  }
+}
+
 function switchView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.getElementById(`view-${name}`).classList.add("active");
@@ -286,7 +363,9 @@ function renderArena() {
     document.getElementById("p-set-badge").textContent = p.displaySet || p.setCode;
     document.getElementById("p-status-badge").textContent = p.status;
     document.getElementById("p-marquee-badge").classList.toggle("hidden", !p.isMarquee);
-    document.getElementById("p-avatar").textContent = ROLE_ICONS[p.specialism] || "🏏";
+    if (activePhotoPlayerId !== p.id) {
+      loadPlayerPhoto(p);
+    }
     const flag = COUNTRY_FLAGS[p.country] || "🌍";
     document.getElementById("p-country").textContent = `${flag} ${p.country}${p.state ? " • " + p.state : ""}`;
     document.getElementById("p-name").textContent = p.name;
@@ -350,6 +429,20 @@ function renderArena() {
     renderTimer();
   }
 
+  // Recent Sales Ticker
+  const ticker = document.getElementById("sales-ticker");
+  const soldList = s.auction.soldPlayers || [];
+  if (soldList.length) {
+    ticker.classList.remove("hidden");
+    document.getElementById("sales-ticker-track").innerHTML = soldList
+      .slice(-8)
+      .reverse()
+      .map((sp) => `<span class="ticker-item">🔥 <strong>${escapeHtml(sp.name)}</strong> → <strong>${sp.teamCode}</strong> (<span class="gold-text">${formatLakh(sp.priceLakh)}</span>)</span>`)
+      .join("");
+  } else {
+    ticker.classList.add("hidden");
+  }
+
   // Upcoming
   document.getElementById("upcoming-list").innerHTML = (s.auction.upcoming || [])
     .map(
@@ -406,6 +499,16 @@ function renderTimer() {
   const offset = circumference * (1 - Math.min(1, left / maxT));
   arc.style.strokeDashoffset = offset;
   arc.classList.toggle("urgent", left <= 3);
+
+  const goingEl = document.getElementById("going-badge");
+  if (goingEl) {
+    if (s.phase === "bidding" && s.auction.highestBidder && left <= 3 && left > 0) {
+      goingEl.classList.remove("hidden");
+      goingEl.textContent = left === 3 ? "GOING ONCE!" : left === 2 ? "GOING TWICE!" : "FINAL CALL!";
+    } else {
+      goingEl.classList.add("hidden");
+    }
+  }
 }
 
 function renderChat() {
@@ -532,6 +635,10 @@ window.openSquadModal = function (code, tab = "bought") {
     : `<tr><td colspan="4" class="muted">No players bought yet in 2027 auction.</td></tr>`;
 
   const retained = t.retainedPlayers || [];
+  const roleCounts = { BATTER: 0, "ALL-ROUNDER": 0, WICKETKEEPER: 0, BOWLER: 0 };
+  retained.forEach((p) => { if (roleCounts[p.role] !== undefined) roleCounts[p.role]++; });
+  t.bought.forEach((p) => { if (roleCounts[p.specialism] !== undefined) roleCounts[p.specialism]++; });
+
   const retainedRows = retained.length
     ? retained
         .map(
@@ -547,10 +654,16 @@ window.openSquadModal = function (code, tab = "bought") {
     : `<tr><td colspan="4" class="muted">No retained players data.</td></tr>`;
 
   document.getElementById("squad-modal-body").innerHTML = `
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:0.86rem">
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:0.86rem">
       <span>Purse Left: <strong class="gold-text">${formatLakh(t.purseLakh)}</strong></span>
       <span>Total Squad: <strong>${t.totalSquad}/25</strong> (${t.retainedCount} retained)</span>
       <span>Overseas: <strong>${t.overseasCount}/8</strong></span>
+    </div>
+    <div class="role-balance-bar">
+      <span class="role-chip">🏏 Batters: <strong>${roleCounts.BATTER}</strong></span>
+      <span class="role-chip">⚡ All-Rounders: <strong>${roleCounts["ALL-ROUNDER"]}</strong></span>
+      <span class="role-chip">🧤 Keepers: <strong>${roleCounts.WICKETKEEPER}</strong></span>
+      <span class="role-chip">⚾ Bowlers: <strong>${roleCounts.BOWLER}</strong></span>
     </div>
     <div style="display:flex;gap:8px;margin-bottom:10px">
       <button class="btn btn-sm ${tab === "bought" ? "btn-gold" : "btn-ghost"}" onclick="openSquadModal('${code}', 'bought')">2027 Auction Buys (${t.bought.length})</button>
@@ -586,8 +699,9 @@ document.getElementById("btn-join-room").addEventListener("click", () => {
 
 document.getElementById("btn-refresh-rooms").addEventListener("click", loadPublicRooms);
 document.getElementById("btn-copy-code").addEventListener("click", () => {
-  navigator.clipboard?.writeText(state.roomCode || "");
-  showToast(`Copied room code: ${state.roomCode}`);
+  const inviteUrl = `${location.origin}/?room=${state.roomCode || ""}`;
+  navigator.clipboard?.writeText(inviteUrl);
+  showToast(`Copied invite link for room ${state.roomCode}!`);
 });
 
 document.getElementById("btn-spectate").addEventListener("click", () => sendWS({ action: "select_team", teamCode: "SPECTATOR" }));
@@ -817,5 +931,10 @@ document.addEventListener("keydown", (e) => {
     if (!btn.disabled) sendWS({ action: "bid" });
   }
 });
+
+const urlRoom = new URLSearchParams(location.search).get("room");
+if (urlRoom) {
+  document.getElementById("join-code").value = urlRoom.toUpperCase();
+}
 
 loadPublicRooms();
